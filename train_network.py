@@ -350,10 +350,12 @@ class NetworkTrainer:
 
     def prepare_text_encoder_grad_ckpt_workaround(self, index, text_encoder):
         # set top parameter requires_grad = True for gradient checkpointing works
-        text_encoder.text_model.embeddings.requires_grad_(True)
+        text_model = getattr(text_encoder, "text_model", text_encoder)
+        text_model.embeddings.requires_grad_(True)
 
     def prepare_text_encoder_fp8(self, index, text_encoder, te_weight_dtype, weight_dtype):
-        text_encoder.text_model.embeddings.to(dtype=weight_dtype)
+        text_model = getattr(text_encoder, "text_model", text_encoder)
+        text_model.embeddings.to(dtype=weight_dtype)
 
     def prepare_unet_with_accelerator(
         self, args: argparse.Namespace, accelerator: Accelerator, unet: torch.nn.Module
@@ -1019,6 +1021,8 @@ class NetworkTrainer:
             vae.to(accelerator.device, dtype=vae_dtype)
             vae.requires_grad_(False)
             vae.eval()
+            if hasattr(vae, "enable_tiling"):
+                vae.enable_tiling()
 
             train_dataset_group.new_cache_latents(vae, accelerator)
             if val_dataset_group is not None:

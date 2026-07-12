@@ -276,6 +276,11 @@ def load_models_from_sdxl_checkpoint(model_version, ckpt_path, map_location, dty
     # 最新の transformers では position_ids を含むとエラーになるので削除 / remove position_ids for latest transformers
     if "text_model.embeddings.position_ids" in te1_sd:
         te1_sd.pop("text_model.embeddings.position_ids")
+    # transformers 5.x dropped the text_model. prefix from CLIPTextModel state dict keys
+    model_keys = set(text_model1.state_dict().keys())
+    if model_keys and not any(k.startswith("text_model.") for k in model_keys):
+        if any(k.startswith("text_model.") for k in te1_sd):
+            te1_sd = {k.replace("text_model.", "", 1): v for k, v in te1_sd.items()}
 
     info1 = _load_state_dict_on_device(text_model1, te1_sd, device=map_location)  # remain fp32
     logger.info(f"text encoder 1: {info1}")
